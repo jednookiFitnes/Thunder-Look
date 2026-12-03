@@ -104,6 +104,7 @@ describe('Project Matcher, Settings Migration, Prompt Isolation & MCP Policy', (
 
       const policy = loadAiPolicy(cfg);
       assert.equal(policy.security.allowImapMove, false);
+      assert.equal(policy.security.allowImapDeleteFolder, false);
       assert.equal(policy.security.allowVaultWrite, false);
       assert.equal(policy.security.allowSmtpSend, false);
       assert.equal(policy.security.optInVaultSavingOnly, true);

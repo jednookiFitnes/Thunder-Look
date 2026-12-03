@@ -3,6 +3,7 @@
   "description": "Przykładowa polityka bezpieczeństwa i reguł AI dla Thunder Look MCP (zero kluczy API). Domyślnie tryb Read-Only / Dry-Run. Skopiuj jako ai-policy.json (ignorowany przez Git) i dostosuj do swojego sejfu.",
   "security": {
     "allowImapMove": false,
+    "allowImapDeleteFolder": false,
     "allowSmtpSend": false,
     "allowVaultWrite": false,
     "optInVaultSavingOnly": true,

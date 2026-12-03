@@ -524,6 +524,85 @@ export class ImapMailService {
     });
   }
 
+  async deleteFolder(params: {
+    folderPath: string;
+    allowNonEmpty?: boolean;
+  }): Promise<{
+    deleted: boolean;
+    folderPath: string;
+    unsubscribed: boolean;
+    messagesCount: number;
+  }> {
+    const folderPath = params.folderPath.trim();
+    if (!folderPath) {
+      throw new Error('Ścieżka folderu IMAP do usunięcia nie może być pusta.');
+    }
+
+    const protectedSystemPattern =
+      /^(INBOX|Sent|Drafts|Trash|Junk|Spam|Archive|Wysłane|Szkice|Kosz|Archiwum|INBOX\.(Sent|Drafts|Trash|Junk|Spam|Archive|Wysłane|Szkice|Kosz|Archiwum))$/i;
+    if (protectedSystemPattern.test(folderPath)) {
+      throw new Error(`Nie można usunąć chronionego folderu systemowego: "${folderPath}".`);
+    }
+
+    return this.withClient(async (client) => {
+      const mailboxes = await client.list();
+      const target = mailboxes.find((mb) => mb.path === folderPath);
+      if (!target) {
+        throw new Error(`Nie znaleziono folderu IMAP "${folderPath}".`);
+      }
+
+      const protectedSpecialUse = new Set([
+        '\\Inbox',
+        '\\Sent',
+        '\\Drafts',
+        '\\Trash',
+        '\\Junk',
+        '\\Archive',
+        '\\All',
+        '\\Flagged',
+      ]);
+      if (target.specialUse && protectedSpecialUse.has(target.specialUse)) {
+        throw new Error(
+          `Nie można usunąć folderu specjalnego (${target.specialUse}): "${folderPath}".`
+        );
+      }
+
+      const delimiter = target.delimiter || '.';
+      const childPrefix = `${folderPath}${delimiter}`;
+      const childFolders = mailboxes.filter((mb) => mb.path.startsWith(childPrefix));
+      if (childFolders.length > 0) {
+        throw new Error(
+          `Folder "${folderPath}" zawiera ${childFolders.length} podfolder(ów) (np. "${childFolders[0].path}"). Usuń najpierw podfoldery.`
+        );
+      }
+
+      const status = await client.status(folderPath, { messages: true });
+      const messagesCount = status.messages ?? 0;
+      if (messagesCount > 0 && !params.allowNonEmpty) {
+        throw new Error(
+          `Folder "${folderPath}" nie jest pusty (zawiera ${messagesCount} wiadomości). Przenieś wiadomości lub wywołaj z allowNonEmpty=true.`
+        );
+      }
+
+      let unsubscribed = false;
+      try {
+        await client.mailboxUnsubscribe(folderPath);
+        unsubscribed = true;
+      } catch {
+        // Folder mógł nie być subskrybowany
+      }
+
+      await client.mailboxDelete(folderPath);
+
+      return {
+        deleted: true,
+        folderPath,
+        unsubscribed,
+        messagesCount,
+      };
+    });
+  }
+
   async sendEmail(params: {
     to: string;
     cc?: string;

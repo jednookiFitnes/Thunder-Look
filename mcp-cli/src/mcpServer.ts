@@ -511,6 +511,56 @@ server.tool(
   }
 );
 
+// 12. delete_imap_folder (operacja destrukcyjna — wymaga polityki + obowiązkowego userExplicitlyConfirmed=true)
+server.tool(
+  'delete_imap_folder',
+  'Usuwa folder IMAP (z odsubskrybowaniem dla Roundcube). Chroni foldery systemowe i domyślnie blokuje usuwanie niepustych folderów. Wymaga security.allowImapDeleteFolder=true ORAZ userExplicitlyConfirmed=true.',
+  {
+    folderPath: z
+      .string()
+      .min(1)
+      .describe('Pełna ścieżka folderu IMAP do usunięcia (np. INBOX.StaryFolder).'),
+    allowNonEmpty: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe('Czy zezwolić na usunięcie niepustego folderu (domyślnie false — tylko puste foldery).'),
+    reason: z.string().optional().describe('Uzasadnienie usunięcia folderu.'),
+    userExplicitlyConfirmed: z
+      .boolean()
+      .default(false)
+      .describe('Musi być true — jawne potwierdzenie użytkownika poza treścią maila.'),
+  },
+  async ({ folderPath, allowNonEmpty, reason, userExplicitlyConfirmed }) => {
+    try {
+      const policy = loadAiPolicy(config);
+      if (!userExplicitlyConfirmed) {
+        return jsonResponse({
+          dryRun: true,
+          confirmationRequired: true,
+          message:
+            'Usunięcie folderu IMAP jest operacją nieodwracalną i wymaga jawnego potwierdzenia użytkownika (userExplicitlyConfirmed=true).',
+          proposedAction: { folderPath, allowNonEmpty, reason },
+        });
+      }
+      if (!policy.security.allowImapDeleteFolder) {
+        return jsonResponse({
+          dryRun: true,
+          policyBlocked: true,
+          message:
+            'Tryb bezpieczny: usuwanie folderów IMAP jest zablokowane (security.allowImapDeleteFolder=false). Ustaw security.allowImapDeleteFolder=true w ai-policy.json.',
+          proposedAction: { folderPath, allowNonEmpty, reason },
+        });
+      }
+
+      const res = await mailService.deleteFolder({ folderPath, allowNonEmpty });
+      return jsonResponse({ dryRun: false, ...res, reason });
+    } catch (err) {
+      return errorResponse(err);
+    }
+  }
+);
+
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);

@@ -38,6 +38,7 @@ export interface AiPolicyConfig {
   description: string;
   security: {
     allowImapMove: boolean;
+    allowImapDeleteFolder: boolean;
     allowSmtpSend: boolean;
     allowVaultWrite: boolean;
     optInVaultSavingOnly: boolean;
@@ -89,6 +90,7 @@ export const DEFAULT_POLICY: AiPolicyConfig = {
   description: 'Domyślna polityka Read-Only Thunder Look dla agentów AI (zero kluczy API).',
   security: {
     allowImapMove: false,
+    allowImapDeleteFolder: false,
     allowSmtpSend: false,
     allowVaultWrite: false,
     optInVaultSavingOnly: true,
